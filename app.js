@@ -238,7 +238,9 @@ $("fdi").value="";addRen();show("control");calc();
  use("sample").then(async s=>{sample=s;const l=s&&await s.limits().catch(()=>null);if(!l?.images){sample=null;$("leer").textContent="IA no disponible: cargá a mano"}pintaFotos()});
  use("downloads").then(d=>{dl=d;cierre()});
  const db=await use("db"),user=await use("user");
- if(db)db.collection("vademecum").get().then(s=>{const L=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.id.localeCompare(b.id));
+ const partes=db?db.collection("vademecum").get().then(s=>s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.id.localeCompare(b.id)))
+  :Promise.all([...Array(10).keys()].map(i=>fetch("vademecum/v0"+i+".json").then(r=>{if(!r.ok)throw 0;return r.json()})));
+ partes.then(L=>{
   VAD=L.flatMap(d=>JSON.parse(d.items[0]).map(x=>[x[0],x[1],x[2],x[3],x[4],d.v[x[5]],x[6]]));VFECHA=L[0]?.f||"";
   VN=VAD.map(v=>norm(v[0]+" "+v[1]+" "+v[2]+" "+v[3]+" "+v[4]));
   for(const v of VAD){const t=tq(v[0]);if(!t)continue;BYT.has(t)?BYT.get(t).push(v):BYT.set(t,[v])}
