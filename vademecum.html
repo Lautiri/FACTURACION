@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vademécum OSFA</title>
+<style>
+body{margin:0;font:14px system-ui,sans-serif;background:#f4f7f7;color:#1d2b2b}
+header{background:#2b8f88;color:#fff;padding:14px 16px;font-size:18px;font-weight:600}
+main{padding:16px}
+.f{display:flex;gap:8px;flex-wrap:wrap}
+input,select{padding:9px;border:1px solid #55bbb4;border-radius:4px;font:inherit;background:#fff;color:#1d2b2b;max-width:100%}
+input{flex:1;min-width:220px}
+.t{overflow-x:auto;background:#fff}
+table{border-collapse:collapse;width:100%}
+th,td{border:1px solid #cfdede;padding:6px 8px;text-align:left}
+th{background:#55bbb4;color:#fff}
+</style>
+</head>
+<body>
+<header>Vademécum OSFA</header>
+<main>
+<div class="f">
+<input id="q" type="search" placeholder="Monodroga, marca, presentación o troquel">
+<select id="p" aria-label="Programa"><option value="">Todos los programas</option></select>
+</div>
+<p id="n">Cargando…</p>
+<div class="t"><table>
+<thead><tr><th>Troquel</th><th>Marca</th><th>Monodroga</th><th>Presentación</th><th>Laboratorio</th><th>Programa</th><th>Cobertura</th></tr></thead>
+<tbody id="b"></tbody>
+</table></div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const norm = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+let filas = [], fecha = '';
+function ver() {
+  const w = norm($('q').value).split(/\s+/).filter(Boolean), p = $('p').value, tb = $('b');
+  tb.replaceChildren();
+  let n = 0;
+  for (const f of filas) {
+    if ((p && f.d[5] !== p) || !w.every((x) => f.t.includes(x))) continue;
+    if (++n > 100) continue;
+    const tr = tb.insertRow();
+    const d = f.d;
+    for (const c of [d[0].startsWith('99000') ? '—' : d[0], d[2], d[1], d[3], d[4], d[5], d[6] + '%']) tr.insertCell().textContent = c;
+  }
+  $('n').textContent = n + ' registros' + (n > 100 ? ' (se muestran 100)' : '') + ' · Actualizado al ' + fecha;
+}
+(async () => {
+  try {
+    const partes = await Promise.all([...Array(10).keys()].map(async (i) => {
+      const r = await fetch('vademecum/v0' + i + '.json');
+      if (!r.ok) throw new Error(r.status);
+      return r.json();
+    }));
+    fecha = partes[0].f;
+    filas = partes.flatMap((x) => JSON.parse(x.items[0]).map((v) => {
+      const d = [v[0], v[1], v[2], v[3], v[4], x.v[v[5]], v[6]];
+      return { d, t: norm(d.slice(0, 5).join(' ')) };
+    }));
+    $('p').append(...[...new Set(filas.map((f) => f.d[5]))].sort().map((x) => new Option(x, x)));
+    $('q').oninput = ver;
+    $('p').onchange = ver;
+    ver();
+  } catch {
+    $('n').textContent = 'No se pudo cargar el vademécum. Recargá la página.';
+  }
+})();
+</script>
+</body>
+</html>
